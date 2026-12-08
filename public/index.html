@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading log</title>
+<style>
+  :root {
+    --bg: #faf8f5; --panel: #fff; --text: #22201c; --muted: #77716a; --line: #e7e2da;
+    --accent: #9a4f2c; --mine: #f1e9e1; --tool: #f5f3ef;
+    font-family: "Noto Sans Malayalam", "Manjari", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1a18; --panel: #242220; --text: #ece8e2; --muted: #a09a92; --line: #3a3733;
+            --accent: #e0956b; --mine: #33302c; --tool: #2b2926; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header button { background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; font-size: 14px; }
+  header button:hover { color: var(--accent); }
+  main { flex: 1; overflow-y: auto; padding: 20px; }
+  .log { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg { line-height: 1.6; font-size: 16px; overflow-wrap: anywhere; }
+  .msg.me { align-self: flex-end; background: var(--mine); padding: 9px 14px; border-radius: 14px; max-width: 80%; white-space: pre-wrap; }
+  .msg.bot p { margin: 0 0 10px; } .msg.bot p:last-child { margin-bottom: 0; }
+  .msg.bot blockquote { margin: 8px 0; padding: 4px 14px; border-left: 3px solid var(--accent); color: var(--text); opacity: .9; }
+  .msg.bot ul { margin: 6px 0; padding-left: 22px; }
+  .msg.error { color: #c0392b; }
+  details.tools { font-size: 13px; color: var(--muted); }
+  details.tools summary { cursor: pointer; }
+  details.tools code { display: block; background: var(--tool); padding: 4px 8px; border-radius: 6px; margin-top: 4px; white-space: pre-wrap; font-size: 12px; }
+  .thinking { color: var(--muted); font-style: italic; }
+  .empty { text-align: center; color: var(--muted); margin-top: 12vh; }
+  .empty button { display: block; margin: 8px auto; background: var(--panel); border: 1px solid var(--line); color: var(--text);
+                  border-radius: 18px; padding: 8px 16px; font: inherit; font-size: 15px; cursor: pointer; }
+  .empty button:hover { border-color: var(--accent); }
+  form { border-top: 1px solid var(--line); padding: 14px 20px; background: var(--bg); }
+  .box { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; }
+  textarea { flex: 1; resize: none; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
+             background: var(--panel); color: var(--text); min-height: 46px; max-height: 180px; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  form button { background: var(--accent); color: #fff; border: 0; border-radius: 12px; padding: 0 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<header><h1>Reading log</h1><button id="new" type="button">New chat</button></header>
+<main><div class="log" id="log"></div></main>
+<form id="form">
+  <div class="box">
+    <textarea id="input" rows="1" placeholder="Ask about your books… (Enter to send)" autofocus></textarea>
+    <button id="send">Send</button>
+  </div>
+</form>
+<script>
+const log = document.getElementById("log");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+let conversationId = null;
+
+const examples = [
+  "What books did I read in 2026?",
+  "Find excerpts about മഴ (rain)",
+  "Which authors have I read?",
+];
+
+function showEmpty() {
+  log.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "empty";
+  div.innerHTML = "<p>Ask anything about the books you've read and the excerpts you saved.</p>";
+  for (const q of examples) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = q;
+    b.onclick = () => ask(q);
+    div.append(b);
+  }
+  log.append(div);
+}
+
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// Just enough Markdown for chat answers: paragraphs, quotes, lists, bold, italics.
+function markdown(text) {
+  const inline = (s) => escapeHtml(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/_([^_\n]+)_/g, "<em>$1</em>");
+  return text.trim().split(/\n{2,}/).map((block) => {
+    const lines = block.split("\n");
+    if (lines.every((l) => /^\s*>/.test(l)))
+      return "<blockquote>" + lines.map((l) => inline(l.replace(/^\s*>\s?/, ""))).join("<br>") + "</blockquote>";
+    if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l)))
+      return "<ul>" + lines.map((l) => "<li>" + inline(l.replace(/^\s*([-*]|\d+\.)\s/, "")) + "</li>").join("") + "</ul>";
+    return "<p>" + lines.map(inline).join("<br>") + "</p>";
+  }).join("");
+}
+
+function add(cls, html) {
+  log.querySelector(".empty")?.remove();
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.innerHTML = html;
+  log.append(div);
+  div.scrollIntoView({ block: "end", behavior: "smooth" });
+  return div;
+}
+
+function addToolCalls(calls) {
+  if (!calls.length) return;
+  const d = document.createElement("details");
+  d.className = "tools";
+  d.innerHTML = `<summary>Looked up ${calls.length} time${calls.length > 1 ? "s" : ""}</summary>` +
+    calls.map((c) => `<code>${escapeHtml(c.name)} ${escapeHtml(JSON.stringify(c.input))}${c.isError ? "  ⚠ error" : ""}</code>`).join("");
+  log.append(d);
+}
+
+async function ask(text) {
+  add("me", escapeHtml(text));
+  const wait = add("bot thinking", "Looking through your books…");
+  send.disabled = true;
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ conversationId, message: text }),
+    });
+    const data = await res.json();
+    wait.remove();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    conversationId = data.conversationId;
+    addToolCalls(data.toolCalls);
+    add("bot", markdown(data.reply));
+  } catch (err) {
+    wait.remove();
+    add("bot error", "Something went wrong: " + escapeHtml(err.message));
+  } finally {
+    send.disabled = false;
+    input.focus();
+  }
+}
+
+form.onsubmit = (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || send.disabled) return;
+  input.value = ""; input.style.height = "";
+  ask(text);
+};
+input.onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+};
+input.oninput = () => { input.style.height = ""; input.style.height = input.scrollHeight + "px"; };
+document.getElementById("new").onclick = () => { conversationId = null; showEmpty(); input.focus(); };
+
+showEmpty();
+</script>
+</body>
+</html>

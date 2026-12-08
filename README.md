@@ -45,3 +45,22 @@ folders. The server reads `.env` from the project folder itself.
 
 The server connects with `default_transaction_read_only=on`, so no tool can
 change the database.
+
+## Chat app
+
+A small web chat that answers questions about the reading log with Gemini. It
+starts the MCP server itself, gives its tools to Gemini (Interactions API) and
+runs the tool calls Gemini asks for, showing each lookup under the answer.
+
+```sh
+# put GEMINI_API_KEY in .env (see .env.example)
+npm run chat     # then open http://localhost:3030
+```
+
+It listens on 127.0.0.1 only, since every question uses API quota. Gemini keeps
+each conversation (1 day on the free tier); the app only remembers the latest
+interaction id, in memory, until it stops.
+
+- `src/chat/mcp.ts` – MCP client: starts the server, lists and calls its tools.
+- `src/chat/gemini.ts` – the tool loop with Gemini. The only model-specific file.
+- `src/chat/web.ts`, `src/chat/main.ts`, `public/index.html` – the web page and server.
