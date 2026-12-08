@@ -39,12 +39,9 @@ npm run build
 npm test               # expects the data from seed.sql
 ```
 
-Register with Claude Code:
-
-```sh
-claude mcp add reading-log --scope user -- \
-  node --env-file=/path/to/reading-log/.env /path/to/reading-log/dist/server.js
-```
+Claude Code picks up the server from `.mcp.json` when you start a session in
+this folder, and asks once whether to allow it. It is not available in other
+folders. The server reads `.env` from the project folder itself.
 
 The server connects with `default_transaction_read_only=on`, so no tool can
 change the database.

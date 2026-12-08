@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "reading-log": {
+      "command": "node",
+      "args": ["dist/server.js"]
+    }
+  }
+}

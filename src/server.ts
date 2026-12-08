@@ -3,7 +3,14 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { createPool } from "./db.ts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { getBook, listBooks, searchAuthors, searchExcerpts } from "./queries.ts";
+
+// Load the project's .env (one level up from src/ or dist/) unless the
+// environment already provides DATABASE_URL.
+const envFile = join(import.meta.dirname, "..", ".env");
+if (!process.env.DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile);
 
 const pool = createPool();
 const server = new McpServer({ name: "reading-log", version: "0.1.0" });
