@@ -6,3 +6,6 @@
 node_modules/
 dist/
 .DS_Store
+
+# data: kept locally only (refresh with ./backup.sh)
+seed.sql

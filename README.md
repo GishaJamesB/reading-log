@@ -7,7 +7,7 @@ an MCP server that lets AI assistants search it, and a small Gemini chat app.
 
 - `schema.sql` – tables, search indexes, and the `ml_normalize()` trigger that
   stores Malayalam chillu letters in one consistent encoding.
-- `seed.sql` – all the data, as INSERT statements.
+- `seed.sql` – all the data, as INSERT statements. Kept locally only, not committed.
 - `backup.sh` – refreshes both files from the running database.
 
 Restore into an empty database:
@@ -36,7 +36,7 @@ chillu encodings match each other.
 cp .env.example .env   # fill in your database settings
 npm install
 npm run build
-npm test               # expects the data from seed.sql
+npm test               # expects the author's own data loaded from seed.sql
 ```
 
 Claude Code picks up the server from `.mcp.json` when you start a session in
