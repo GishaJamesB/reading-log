@@ -1,0 +1,8 @@
+# local settings: container name, database name, credentials
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
+.DS_Store
