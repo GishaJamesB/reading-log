@@ -36,7 +36,7 @@ chillu encodings match each other.
 cp .env.example .env   # fill in your database settings
 npm install
 npm run build
-npm test               # expects the author's own data loaded from seed.sql
+npm test               # builds a separate test database from test/fixture.sql
 ```
 
 Claude Code picks up the server from `.mcp.json` when you start a session in
