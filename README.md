@@ -1,7 +1,7 @@
 # reading-log
 
-A personal reading log in Postgres (authors, books, excerpts, mostly Malayalam)
-and an MCP server so Claude can search it.
+A personal reading log in Postgres (authors, books, excerpts, mostly Malayalam),
+an MCP server that lets AI assistants search it, and a small Gemini chat app.
 
 ## Database
 
@@ -64,3 +64,92 @@ interaction id, in memory, until it stops.
 - `src/chat/mcp.ts` – MCP client: starts the server, lists and calls its tools.
 - `src/chat/gemini.ts` – the tool loop with Gemini. The only model-specific file.
 - `src/chat/web.ts`, `src/chat/main.ts`, `public/index.html` – the web page and server.
+
+### How a question is answered
+
+Gemini never touches the database. It only *asks* for one of the four MCP
+tools; the chat app runs the tool and hands the result back. Example:
+**"What are the books I read in 2026?"**
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as Chat app
+    participant G as Gemini
+    participant M as MCP server
+    participant P as Postgres
+
+    B->>A: POST /api/chat "What are the books I read in 2026?"
+    A->>G: question + instructions + 4 tool descriptions
+    G-->>A: function_call list_books {year: 2026}
+    A->>M: call list_books {year: 2026} (MCP over stdin/stdout)
+    M->>P: SELECT ... WHERE read_period && [2026-01-01, 2026-12-31]
+    P-->>M: 1 row
+    M-->>A: JSON list of books
+    A->>G: function_result + previous_interaction_id
+    G-->>A: final answer text
+    A-->>B: answer + "Looked up 1 time"
+```
+
+1. **Browser → chat app.** The page posts the question to `/api/chat`
+   (`web.ts`).
+
+2. **Chat app → Gemini.** `gemini.ts` sends the question, the system
+   instructions, and the four tool descriptions the MCP server reported at
+   start-up (`mcp.ts`). Gemini sees only each tool's name, description and
+   input schema:
+
+   ```json
+   {
+     "model": "gemini-4-hydrogen",
+     "system_instruction": "You answer questions about the user's personal reading log…",
+     "tools": [{ "type": "function", "name": "list_books", "description": "List books in the reading log…",
+                 "parameters": { "type": "object", "properties": { "year": { "type": "integer" }, … } } }, …],
+     "input": "What are the books I read in 2026?"
+   }
+   ```
+
+3. **Gemini → chat app: a tool request.** Gemini can't see the data, so
+   instead of answering it returns a step asking for a tool:
+
+   ```json
+   { "id": "<interaction 1>", "steps": [
+       { "type": "function_call", "id": "<call 1>", "name": "list_books", "arguments": { "year": 2026 } } ] }
+   ```
+
+4. **Chat app → MCP server.** The app forwards the call over MCP, the same way
+   Claude Code or Claude desktop would.
+
+5. **MCP server → Postgres.** `list_books` turns `year: 2026` into a date range
+   and runs a read-only query for books whose `read_period` overlaps it:
+
+   ```json
+   [{ "id": 1, "title": "<title in Malayalam>", "title_alt": "<title in English>",
+      "author": { "name": "<author in Malayalam>", "name_alt": "<author in English>" },
+      "read_label": "Sept 2026", "read_from": "2026-09-01", "read_until": "2026-09-30",
+      "excerpt_count": 4 }]
+   ```
+
+6. **Chat app → Gemini: the result.** The app sends the JSON back, tied to the
+   call it answers and to the conversation so far. Tools and instructions go
+   again, because Gemini doesn't store them:
+
+   ```json
+   { "previous_interaction_id": "<interaction 1>",
+     "input": [{ "type": "function_result", "call_id": "<call 1>", "name": "list_books",
+                 "result": [{ "type": "text", "text": "[{\"id\":1,\"title\":\"…\",…}]" }] }],
+     "tools": [ … ], "system_instruction": "…" }
+   ```
+
+7. **Gemini → chat app: the answer.** With the data in hand Gemini writes the
+   reply, for example *"In 2026 you read one book: <title> by <author>, in
+   September, with 4 saved excerpts."* If it needed more (say, the
+   excerpts), it would ask for another tool and steps 3–6 repeat, up to 8
+   times per question.
+
+8. **Chat app → browser.** The page shows the answer, with "Looked up 1 time"
+   underneath listing `list_books {"year":2026}`.
+
+A follow-up such as *"show me its excerpts"* sends only the new question and
+the last interaction id: Gemini keeps the conversation, so it knows "its" means
+that book, and asks for `get_book`.
