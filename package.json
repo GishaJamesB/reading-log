@@ -1,0 +1,31 @@
+{
+  "name": "reading-log",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server to search a personal reading log of books, authors and excerpts",
+  "type": "module",
+  "bin": {
+    "reading-log-mcp": "dist/server.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "test": "node --env-file-if-exists=.env --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "pretest": "node --env-file-if-exists=.env --import tsx test/setup-db.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}
