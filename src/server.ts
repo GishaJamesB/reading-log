@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { getBook, listBooks, searchAuthors, searchExcerpts } from "./queries.ts";
 
 // Load the project's .env (one level up from src/ or dist/) unless the
-// environment already provides DATABASE_URL.
+// environment already provides MCP_DATABASE_URL.
 const envFile = join(import.meta.dirname, "..", ".env");
-if (!process.env.DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile);
+if (!process.env.MCP_DATABASE_URL && existsSync(envFile)) process.loadEnvFile(envFile);
 
 const pool = createPool();
 const server = new McpServer({ name: "reading-log", version: "0.1.0" });
