@@ -70,7 +70,8 @@ label.field > span, .field-label { display: block; font-size: 13px; font-weight:
 /* ---------- Library ---------- */
 .library { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 340px) 1fr; }
 .shelf { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.shelf-head { display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); }
+.shelf-head { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); }
+.shelf-head .primary { flex: none; white-space: nowrap; padding: 6px 12px; font-size: 14px; }
 .shelf-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; flex: 1; }
 .shelf-list button { width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 9px 12px; display: block; }
 .shelf-list button:hover { background: var(--tool); }
