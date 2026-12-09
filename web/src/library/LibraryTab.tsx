@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api.ts";
-import type { Author, BookDetail, BookSummary, Excerpt } from "../../../src/shared/types.ts";
+import type { Author, BookDetail, BookInput, BookSummary, Excerpt } from "../../../src/shared/types.ts";
 import { UiProvider, useConfirm, useToast } from "../ui/confirm.tsx";
 import { AuthorForm } from "./AuthorForm.tsx";
+import { BookForm } from "./BookForm.tsx";
 import { BookList } from "./BookList.tsx";
 import { BookPage } from "./BookPage.tsx";
 import { ExcerptForm } from "./ExcerptForm.tsx";
@@ -14,6 +15,7 @@ const selectedFromHash = () => {
 const select = (id: number | null) => { location.hash = id === null ? "#library" : `#library/${id}`; };
 
 type Open =
+  | { kind: "book"; book: BookSummary | null }
   | { kind: "excerpt"; excerpt: Excerpt | null }
   | { kind: "author"; author: Author }
   | null;
@@ -87,6 +89,25 @@ function Library() {
     }
   };
 
+  async function saveBook(book: BookSummary | null, input: BookInput) {
+    try {
+      if (!book) {
+        const created = await api.createBook(input);
+        setOpen(null);
+        await loadBooks();
+        select(created.id);
+        return;
+      }
+      const { orphanedAuthor } = await api.updateBook(book.id, input);
+      setOpen(null);
+      await refresh();
+      if (orphanedAuthor) await deleteAuthor(orphanedAuthor, `${orphanedAuthor.name} has no books left. Delete this author?`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404 && err.field === undefined) return fail(err);
+      throw err;
+    }
+  }
+
   async function deleteBook() {
     if (!detail) return;
     const n = detail.excerpts.length;
@@ -108,8 +129,8 @@ function Library() {
     } catch (err) { await fail(err); }
   }
 
-  async function deleteAuthor(a: Author) {
-    if (!(await confirm(`Delete ${a.name}?`, "Delete author"))) return;
+  async function deleteAuthor(a: Author, question = `Delete ${a.name}?`) {
+    if (!(await confirm(question, "Delete author"))) return;
     try {
       await api.deleteAuthor(a.id);
       setOpen(null);
@@ -122,15 +143,19 @@ function Library() {
 
   return (
     <div className="library">
-      <BookList books={books} selectedId={selectedId} onSelect={select} />
+      <BookList books={books} selectedId={selectedId} onSelect={select} onAdd={() => setOpen({ kind: "book", book: null })} />
       <section className="page">
         {books.length === 0 ? (
-          <div className="welcome"><p>No books yet. Add your first book.</p></div>
+          <div className="welcome">
+            <p>No books yet. Add your first book.</p>
+            <button type="button" className="primary" onClick={() => setOpen({ kind: "book", book: null })}>+ Book</button>
+          </div>
         ) : !detail ? (
           <div className="welcome"><p>Choose a book on the left.</p></div>
         ) : (
           <BookPage
             detail={detail}
+            onEdit={() => setOpen({ kind: "book", book: detail.book })}
             onDelete={deleteBook}
             onAuthor={() => setOpen({ kind: "author", author: detail.book.author })}
             onAddExcerpt={() => setOpen({ kind: "excerpt", excerpt: null })}
@@ -140,6 +165,9 @@ function Library() {
         )}
       </section>
 
+      {open?.kind === "book" && (
+        <BookForm book={open.book} onClose={() => setOpen(null)} onSave={(input) => saveBook(open.book, input)} />
+      )}
       {open?.kind === "excerpt" && detail && (
         <ExcerptForm
           excerpt={open.excerpt}

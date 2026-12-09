@@ -110,13 +110,15 @@ function describeDays(fromDate: string, toDate: string): string {
 
 /** The exact days that will be stored, for the form's preview. */
 export function describePeriod(input: ReadPeriodInput): string | null {
+  if (validatePeriod(input)) return null;
   const s = toStored(input);
   if (!s.lower || !s.upperExclusive) return null;
   return describeDays(s.lower, addDays(s.upperExclusive, -1));
 }
 
-/** The label suggested for an input. */
+/** The label suggested for an input; null when there is no date or it is not valid yet. */
 export function defaultLabel(input: ReadPeriodInput): string | null {
+  if (validatePeriod(input)) return null;
   switch (input.kind) {
     case "none":
       return null;

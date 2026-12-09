@@ -1,4 +1,4 @@
-import type { BookSummary } from "../../../src/shared/types.ts";
+import type { Author, BookSummary } from "../../../src/shared/types.ts";
 
 // Old-style chillu (consonant + virama + ZWJ) → the atomic chillu letter, as
 // the database's ml_normalize() does, so either spelling finds the book.
@@ -15,4 +15,11 @@ export function filterBooks(books: BookSummary[], query: string): BookSummary[] 
   if (!q) return books;
   return books.filter((b) =>
     [b.title, b.title_alt, b.author.name, b.author.name_alt].some((f) => f && fold(f).includes(q)));
+}
+
+/** Authors whose name or English name contains the query. */
+export function filterAuthors<A extends Author>(authors: A[], query: string): A[] {
+  const q = fold(query.trim());
+  if (!q) return authors;
+  return authors.filter((a) => [a.name, a.name_alt].some((f) => f && fold(f).includes(q)));
 }

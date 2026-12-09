@@ -71,3 +71,16 @@ test("nextLabel follows the default until the user changes it", () => {
   assert.equal(nextLabel("Sept 2026", "Sept 2026", "Oct 2026"), "Oct 2026");
   assert.equal(nextLabel("My label", "Sept 2026", "Oct 2026"), "My label");
 });
+
+test("defaultLabel and describePeriod give null for an input that is not valid yet", () => {
+  for (const bad of [
+    { kind: "day" as const, date: "2026-02-30" },
+    { kind: "day" as const, date: "" },
+    { kind: "month" as const, year: 2026, month: 13 },
+    range("2026-07-15", "2026-06-01"),
+    range("", "2026-06-01"),
+  ]) {
+    assert.equal(defaultLabel(bad), null, JSON.stringify(bad));
+    assert.equal(describePeriod(bad), null, JSON.stringify(bad));
+  }
+});

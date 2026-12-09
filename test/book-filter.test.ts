@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterBooks } from "../web/src/library/filter.ts";
+import { filterAuthors, filterBooks } from "../web/src/library/filter.ts";
 import type { BookSummary } from "../src/shared/types.ts";
 
 const books: BookSummary[] = [{
@@ -27,4 +27,11 @@ test("filterBooks with no query returns all, with no match returns none", () => 
 
 test("filterBooks treats old-style chillu letters like the new ones", () => {
   assert.deepEqual(filterBooks(books, "വേറൊരാ" + "ള്‍").map((b) => b.id), [2]);
+});
+
+test("filterAuthors matches either name, and lists all for an empty query", () => {
+  const authors = books.map((b) => ({ ...b.author, book_count: 1 }));
+  assert.deepEqual(filterAuthors(authors, "test").map((a) => a.id), [1]);
+  assert.deepEqual(filterAuthors(authors, "വേറ").map((a) => a.id), [2]);
+  assert.equal(filterAuthors(authors, "").length, 2);
 });
