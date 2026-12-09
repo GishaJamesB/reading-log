@@ -8,13 +8,14 @@
     "reading-log-mcp": "dist/server.js"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc",
+    "build": "rm -rf dist && tsc && vite build --config web/vite.config.ts",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "test": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 test/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p web",
     "app": "npm run build && node dist/app/main.js",
     "setup:reader": "node --env-file-if-exists=.env --import tsx scripts/setup-reader.ts",
-    "pretest": "node --env-file-if-exists=.env --import tsx test/setup-db.ts"
+    "pretest": "node --env-file-if-exists=.env --import tsx test/setup-db.ts",
+    "dev": "concurrently -k -n api,web \"node --watch --env-file-if-exists=.env --import tsx src/app/main.ts\" \"vite --config web/vite.config.ts\""
   },
   "engines": {
     "node": ">=22"
@@ -25,12 +26,19 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "hono": "^5.0.0",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
   }
 }

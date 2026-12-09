@@ -35,6 +35,7 @@ chillu encodings match each other.
 ```sh
 cp .env.example .env   # fill in your database settings
 npm install
+npm run setup:reader   # creates the read-only role named in MCP_DATABASE_URL
 npm run build
 npm test               # builds a separate test database from test/fixture.sql
 ```
@@ -43,27 +44,37 @@ Claude Code picks up the server from `.mcp.json` when you start a session in
 this folder, and asks once whether to allow it. It is not available in other
 folders. The server reads `.env` from the project folder itself.
 
-The server connects with `default_transaction_read_only=on`, so no tool can
-change the database.
+The server logs in as the read-only role in `MCP_DATABASE_URL`, and also sets
+`default_transaction_read_only=on`, so no tool can change the database.
 
-## Chat app
+## App: Library and Chat
 
-A small web chat that answers questions about the reading log with Gemini. It
-starts the MCP server itself, gives its tools to Gemini (Interactions API) and
-runs the tool calls Gemini asks for, showing each lookup under the answer.
+One local web app with two tabs:
+
+- **Library** – add, edit and delete authors, books and excerpts.
+- **Chat** – ask questions about the reading log; Gemini answers using the MCP
+  server's tools.
 
 ```sh
-# put GEMINI_API_KEY in .env (see .env.example)
-npm run chat     # then open http://localhost:3030
+# in .env: DATABASE_URL, MCP_DATABASE_URL and GEMINI_API_KEY (see .env.example)
+npm run setup:reader   # once: creates the read-only role named in MCP_DATABASE_URL
+npm run app            # builds, then open http://localhost:3030
+npm run dev            # while changing the code: API with --watch plus Vite (open the URL Vite prints)
 ```
 
-It listens on 127.0.0.1 only, since every question uses API quota. Gemini keeps
-each conversation (1 day on the free tier); the app only remembers the latest
-interaction id, in memory, until it stops.
+It listens on 127.0.0.1 only. The Library writes with `DATABASE_URL`; the MCP
+server and so the chat log in with `MCP_DATABASE_URL`, a role that can only
+read, and they never receive the writing URL. Gemini keeps each conversation
+(1 day on the free tier); the app only remembers the latest interaction id, in
+memory, until it stops.
 
+- `src/app/api.ts`, `src/app/main.ts` – the JSON API (Hono) and the server.
+- `src/library.ts` – the Library's reads and writes.
+- `src/shared/read-period.ts` – how "Month · Sept 2026" becomes a stored date
+  range and label; used by both the API and the browser.
 - `src/chat/mcp.ts` – MCP client: starts the server, lists and calls its tools.
 - `src/chat/gemini.ts` – the tool loop with Gemini. The only model-specific file.
-- `src/chat/web.ts`, `src/chat/main.ts`, `public/index.html` – the web page and server.
+- `web/` – the React app (Vite).
 
 ### How a question is answered
 
@@ -92,7 +103,7 @@ sequenceDiagram
 ```
 
 1. **Browser → chat app.** The page posts the question to `/api/chat`
-   (`web.ts`).
+   (`src/app/api.ts`).
 
 2. **Chat app → Gemini.** `gemini.ts` sends the question, the system
    instructions, and the four tool descriptions the MCP server reported at
