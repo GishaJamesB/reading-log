@@ -1,75 +1,22 @@
 # reading-log
 
-A personal reading log in Postgres (authors, books, excerpts, mostly Malayalam),
-an MCP server that lets AI assistants search it, and a small Gemini chat app.
+My reading log: books, authors and excerpts (mostly Malayalam) in Postgres, with
 
-## Database
+- **Library** – a web page to add, edit and delete books, authors and excerpts.
+- **Chat** – ask questions about the books; Gemini answers by looking them up.
+- **MCP server** – read-only search tools, used by the chat and by Claude.
 
-- `schema.sql` – tables, search indexes, and the `ml_normalize()` trigger that
-  stores Malayalam chillu letters in one consistent encoding.
-- `seed.sql` – all the data, as INSERT statements. Kept locally only, not committed.
-- `backup.sh` – refreshes both files from the running database.
-
-Restore into an empty database:
+## Run it
 
 ```sh
-psql <db> < schema.sql && psql <db> < seed.sql
-```
-
-## MCP server
-
-Read-only tools:
-
-| Tool | Does |
-|---|---|
-| `search_excerpts` | Find excerpts by word or phrase: exact substring, words in any order, or close misspellings. Optional author/book filter. |
-| `list_books` | Books with author, read period and excerpt count; filter by author, title, year or date range. |
-| `get_book` | One book and all its excerpts, by id or approximate title. |
-| `search_authors` | Authors by Malayalam or English name, with their books. |
-
-Search terms go through the same `ml_normalize()` as stored text, so old and new
-chillu encodings match each other.
-
-### Setup
-
-```sh
-cp .env.example .env   # fill in your database settings
+cp .env.example .env   # fill in the values
 npm install
-npm run build
-npm test               # builds a separate test database from test/fixture.sql
+npm run setup:reader   # once
+npm run app            # http://localhost:3030
+npm test
 ```
 
-Claude Code picks up the server from `.mcp.json` when you start a session in
-this folder, and asks once whether to allow it. It is not available in other
-folders. The server reads `.env` from the project folder itself.
-
-The server connects with `default_transaction_read_only=on`, so no tool can
-change the database.
-
-## Chat app
-
-A small web chat that answers questions about the reading log with Gemini. It
-starts the MCP server itself, gives its tools to Gemini (Interactions API) and
-runs the tool calls Gemini asks for, showing each lookup under the answer.
-
-```sh
-# put GEMINI_API_KEY in .env (see .env.example)
-npm run chat     # then open http://localhost:3030
-```
-
-It listens on 127.0.0.1 only, since every question uses API quota. Gemini keeps
-each conversation (1 day on the free tier); the app only remembers the latest
-interaction id, in memory, until it stops.
-
-- `src/chat/mcp.ts` – MCP client: starts the server, lists and calls its tools.
-- `src/chat/gemini.ts` – the tool loop with Gemini. The only model-specific file.
-- `src/chat/web.ts`, `src/chat/main.ts`, `public/index.html` – the web page and server.
-
-### How a question is answered
-
-Gemini never touches the database. It only *asks* for one of the four MCP
-tools; the chat app runs the tool and hands the result back. Example:
-**"What are the books I read in 2026?"**
+## How a question is answered
 
 ```mermaid
 sequenceDiagram
@@ -91,65 +38,7 @@ sequenceDiagram
     A-->>B: answer + "Looked up 1 time"
 ```
 
-1. **Browser → chat app.** The page posts the question to `/api/chat`
-   (`web.ts`).
-
-2. **Chat app → Gemini.** `gemini.ts` sends the question, the system
-   instructions, and the four tool descriptions the MCP server reported at
-   start-up (`mcp.ts`). Gemini sees only each tool's name, description and
-   input schema:
-
-   ```json
-   {
-     "model": "gemini-4-hydrogen",
-     "system_instruction": "You answer questions about the user's personal reading log…",
-     "tools": [{ "type": "function", "name": "list_books", "description": "List books in the reading log…",
-                 "parameters": { "type": "object", "properties": { "year": { "type": "integer" }, … } } }, …],
-     "input": "What are the books I read in 2026?"
-   }
-   ```
-
-3. **Gemini → chat app: a tool request.** Gemini can't see the data, so
-   instead of answering it returns a step asking for a tool:
-
-   ```json
-   { "id": "<interaction 1>", "steps": [
-       { "type": "function_call", "id": "<call 1>", "name": "list_books", "arguments": { "year": 2026 } } ] }
-   ```
-
-4. **Chat app → MCP server.** The app forwards the call over MCP, the same way
-   Claude Code or Claude desktop would.
-
-5. **MCP server → Postgres.** `list_books` turns `year: 2026` into a date range
-   and runs a read-only query for books whose `read_period` overlaps it:
-
-   ```json
-   [{ "id": 1, "title": "<title in Malayalam>", "title_alt": "<title in English>",
-      "author": { "name": "<author in Malayalam>", "name_alt": "<author in English>" },
-      "read_label": "Sept 2026", "read_from": "2026-09-01", "read_until": "2026-09-30",
-      "excerpt_count": 4 }]
-   ```
-
-6. **Chat app → Gemini: the result.** The app sends the JSON back, tied to the
-   call it answers and to the conversation so far. Tools and instructions go
-   again, because Gemini doesn't store them:
-
-   ```json
-   { "previous_interaction_id": "<interaction 1>",
-     "input": [{ "type": "function_result", "call_id": "<call 1>", "name": "list_books",
-                 "result": [{ "type": "text", "text": "[{\"id\":1,\"title\":\"…\",…}]" }] }],
-     "tools": [ … ], "system_instruction": "…" }
-   ```
-
-7. **Gemini → chat app: the answer.** With the data in hand Gemini writes the
-   reply, for example *"In 2026 you read one book: <title> by <author>, in
-   September, with 4 saved excerpts."* If it needed more (say, the
-   excerpts), it would ask for another tool and steps 3–6 repeat, up to 8
-   times per question.
-
-8. **Chat app → browser.** The page shows the answer, with "Looked up 1 time"
-   underneath listing `list_books {"year":2026}`.
-
-A follow-up such as *"show me its excerpts"* sends only the new question and
-the last interaction id: Gemini keeps the conversation, so it knows "its" means
-that book, and asks for `get_book`.
+1. The question goes to Gemini along with the list of MCP tools.
+2. Gemini asks for a tool, e.g. `list_books {year: 2026}`.
+3. The app runs it on the MCP server, which reads the database.
+4. The result goes back to Gemini, which writes the answer.
