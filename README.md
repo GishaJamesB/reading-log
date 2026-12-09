@@ -27,9 +27,6 @@ Read-only tools:
 | `get_book` | One book and all its excerpts, by id or approximate title. |
 | `search_authors` | Authors by Malayalam or English name, with their books. |
 
-Search terms go through the same `ml_normalize()` as stored text, so old and new
-chillu encodings match each other.
-
 ### Setup
 
 ```sh
@@ -40,16 +37,7 @@ npm run build
 npm test               # builds a separate test database from test/fixture.sql
 ```
 
-Claude Code picks up the server from `.mcp.json` when you start a session in
-this folder, and asks once whether to allow it. It is not available in other
-folders. The server reads `.env` from the project folder itself.
-
-The server logs in as the read-only role in `MCP_DATABASE_URL`, and also sets
-`default_transaction_read_only=on`, so no tool can change the database.
-
 ## App: Library and Chat
-
-One local web app with two tabs:
 
 - **Library** – add, edit and delete authors, books and excerpts.
 - **Chat** – ask questions about the reading log; Gemini answers using the MCP
@@ -57,24 +45,9 @@ One local web app with two tabs:
 
 ```sh
 # in .env: DATABASE_URL, MCP_DATABASE_URL and GEMINI_API_KEY (see .env.example)
-npm run setup:reader   # once: creates the read-only role named in MCP_DATABASE_URL
 npm run app            # builds, then open http://localhost:3030
-npm run dev            # while changing the code: API with --watch plus Vite (open the URL Vite prints)
+npm run dev            # while changing the code
 ```
-
-It listens on 127.0.0.1 only. The Library writes with `DATABASE_URL`; the MCP
-server and so the chat log in with `MCP_DATABASE_URL`, a role that can only
-read, and they never receive the writing URL. Gemini keeps each conversation
-(1 day on the free tier); the app only remembers the latest interaction id, in
-memory, until it stops.
-
-- `src/app/api.ts`, `src/app/main.ts` – the JSON API (Hono) and the server.
-- `src/library.ts` – the Library's reads and writes.
-- `src/shared/read-period.ts` – how "Month · Sept 2026" becomes a stored date
-  range and label; used by both the API and the browser.
-- `src/chat/mcp.ts` – MCP client: starts the server, lists and calls its tools.
-- `src/chat/gemini.ts` – the tool loop with Gemini. The only model-specific file.
-- `web/` – the React app (Vite).
 
 ### How a question is answered
 
