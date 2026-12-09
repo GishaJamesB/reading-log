@@ -15,7 +15,8 @@ user's English words first when needed, and try a different spelling or a shorte
 finds nothing. Quote excerpts exactly as stored and say which book they come from.
 Answer in the language the user writes in. Keep answers short and use plain Markdown.`;
 
-export interface ToolCall { name: string; input: unknown; isError: boolean }
+import type { ToolCall } from "../shared/types.ts";
+export type { ToolCall };
 export interface Turn { reply: string; toolCalls: ToolCall[] }
 
 /** Gemini keeps the conversation on its side; we only remember where it got to. */
