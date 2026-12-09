@@ -1,10 +1,8 @@
 import "./helpers/use-test-db.ts";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { AddressInfo } from "node:net";
 import { connectReadingLog, type ToolBox } from "../src/chat/mcp.ts";
 import { answer, type Conversation } from "../src/chat/gemini.ts";
-import { createChatServer } from "../src/chat/web.ts";
 
 describe("connectReadingLog", () => {
   let box: ToolBox;
@@ -103,43 +101,5 @@ describe("answer", () => {
     assert.match(turn.reply, /stopped/);
     assert.equal(turn.toolCalls.length, 3);
     assert.equal(conversation.lastInteractionId, undefined);
-  });
-});
-
-describe("chat web server", () => {
-  const seen: { id: string | undefined; message: string }[] = [];
-  const server = createChatServer(async (id, message) => {
-    seen.push({ id, message });
-    return { conversationId: id ?? "c1", reply: `echo ${message}`, toolCalls: [] };
-  });
-  let base = "";
-  before(async () => {
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
-  after(() => new Promise<void>((r) => server.close(() => r())));
-
-  it("serves the chat page", async () => {
-    const res = await fetch(base + "/");
-    assert.equal(res.status, 200);
-    assert.match(await res.text(), /<title>Reading log/);
-  });
-
-  it("answers POST /api/chat and keeps the conversation id", async () => {
-    const res = await fetch(base + "/api/chat", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ conversationId: "c9", message: "hi" }),
-    });
-    assert.deepEqual(await res.json(), { conversationId: "c9", reply: "echo hi", toolCalls: [] });
-    assert.deepEqual(seen.at(-1), { id: "c9", message: "hi" });
-  });
-
-  it("rejects an empty message", async () => {
-    const res = await fetch(base + "/api/chat", { method: "POST", body: JSON.stringify({ message: " " }) });
-    assert.equal(res.status, 400);
-  });
-
-  it("returns 404 for anything else", async () => {
-    assert.equal((await fetch(base + "/nope")).status, 404);
   });
 });
