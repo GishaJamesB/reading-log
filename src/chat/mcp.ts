@@ -17,6 +17,18 @@ export interface ToolBox {
   close(): Promise<void>;
 }
 
+/**
+ * The MCP server's environment: the usual safe defaults plus the read-only
+ * MCP_DATABASE_URL when set (the tests point it at their own database).
+ * Never DATABASE_URL, which can write.
+ */
+export function childEnv(env: NodeJS.ProcessEnv = process.env): Record<string, string> {
+  return {
+    ...getDefaultEnvironment(),
+    ...(env.MCP_DATABASE_URL ? { MCP_DATABASE_URL: env.MCP_DATABASE_URL } : {}),
+  };
+}
+
 export async function connectReadingLog(): Promise<ToolBox> {
   // Run src/server.ts through tsx when this file runs from source (tests, dev),
   // and the compiled dist/server.js otherwise.
@@ -26,12 +38,7 @@ export async function connectReadingLog(): Promise<ToolBox> {
   await client.connect(new StdioClientTransport({
     command: process.execPath,
     args: fromSource ? ["--import", "tsx", server] : [server],
-    // Pass DATABASE_URL on when it is set (the tests point it at their own
-    // database); otherwise the server reads the project's .env itself.
-    env: {
-      ...getDefaultEnvironment(),
-      ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
-    },
+    env: childEnv(),
     stderr: "ignore",
   }));
 

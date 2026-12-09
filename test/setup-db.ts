@@ -5,9 +5,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { TEST_DATABASE, testDatabaseUrl } from "./helpers/test-db.ts";
+import { ensureReaderRole } from "../src/setup/reader-role.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is not set (see .env.example)");
+const readerUrl = process.env.MCP_DATABASE_URL;
+if (!readerUrl) throw new Error("MCP_DATABASE_URL is not set (see .env.example)");
 
 const root = join(import.meta.dirname, "..");
 // schema.sql is pg_dump output; drop its psql-only lines (\restrict and the like).
@@ -27,5 +30,6 @@ await db.query(schema);
 // pg_dump output empties search_path for the session; restore it for the fixture.
 await db.query("SET search_path TO public");
 await db.query(fixture);
+await ensureReaderRole(db, testDatabaseUrl(readerUrl));
 await db.end();
 console.log(`Test database ${TEST_DATABASE} ready`);
