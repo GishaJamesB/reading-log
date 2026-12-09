@@ -63,7 +63,7 @@ test("an author with books cannot be deleted", async () => {
 });
 
 test("deleteBook removes its excerpts and says how many", async () => {
-  assert.deepEqual(await lib.deleteBook(db, 1), { deletedExcerpts: 3 });
+  assert.equal((await lib.deleteBook(db, 1)).deletedExcerpts, 3);
   await assert.rejects(lib.getBook(db, 1), lib.NotFound);
 });
 
@@ -117,4 +117,11 @@ test("books list newest read first, undated last", async () => {
   assert.deepEqual(titles, ["മഴയുടെ പുസ്തകം", "പഴയത്", "തീയതിയില്ല"]);
   const authors = await lib.listAuthors(db);
   assert.equal(authors[0].book_count, 3);
+});
+
+test("deleteBook reports the author only when it was their last book", async () => {
+  const other = await lib.createBook(db, book({ title: "രണ്ടാമത്തേത്" }));
+  assert.equal((await lib.deleteBook(db, other.id)).orphanedAuthor, null);
+  assert.deepEqual((await lib.deleteBook(db, 1)).orphanedAuthor,
+    { id: 1, name: "പരീക്ഷണ എഴുത്തുകാരി", name_alt: "Test Author" });
 });

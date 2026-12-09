@@ -83,9 +83,26 @@ function withConflictField(field: string) {
   };
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return ""; } };
+
 export function createApi(deps: { db: pg.Pool; chat: ChatHandler }): Hono {
   const { db } = deps;
   const app = new Hono();
+
+  // Only this machine's own pages may use the API: another website open in the
+  // browser (or one whose name resolves to 127.0.0.1) must not read or change the log.
+  app.use("/api/*", async (c, next) => {
+    const origin = c.req.header("origin");
+    if (!LOCAL_HOSTS.has(hostOf(c.req.url)) || (origin && !LOCAL_HOSTS.has(hostOf(origin)))) {
+      return c.json({ error: "Forbidden" }, 403);
+    }
+    if ((c.req.method === "POST" || c.req.method === "PUT")
+      && !(c.req.header("content-type") ?? "").startsWith("application/json")) {
+      return c.json({ error: "Send JSON" }, 415);
+    }
+    await next();
+  });
 
   app.use("/api/*", bodyLimit({
     maxSize: 1024 * 1024,

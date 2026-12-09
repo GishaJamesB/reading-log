@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../api.ts";
 import type { Author, BookSummary } from "../../../src/shared/types.ts";
 import { Dialog } from "../ui/Dialog.tsx";
+import { useConfirm } from "../ui/confirm.tsx";
 
 /** Edit an author's names; lists their books; offers delete only when they have none. */
 export function AuthorForm({ author, books, onSave, onDelete, onClose }: {
@@ -14,6 +15,9 @@ export function AuthorForm({ author, books, onSave, onDelete, onClose }: {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const theirs = books.filter((b) => b.author.id === author.id);
+  const confirm = useConfirm();
+  const dirty = name !== author.name || nameAlt !== (author.name_alt ?? "");
+  const dismiss = async () => { if (!dirty || await confirm("Discard your changes?", "Discard")) onClose(); };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -28,7 +32,7 @@ export function AuthorForm({ author, books, onSave, onDelete, onClose }: {
   }
 
   return (
-    <Dialog title="Author" onClose={onClose}>
+    <Dialog title="Author" onClose={onClose} onDismiss={dismiss}>
       <form onSubmit={submit}>
         <label className="field"><span>Name (Malayalam)</span>
           <input type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} />

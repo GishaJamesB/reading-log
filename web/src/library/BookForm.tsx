@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../api.ts";
 import type { BookInput, BookSummary } from "../../../src/shared/types.ts";
 import { Dialog } from "../ui/Dialog.tsx";
+import { useConfirm } from "../ui/confirm.tsx";
 import { AuthorPicker } from "./AuthorPicker.tsx";
 import { initialState, toInput, withPeriod } from "./book-form-state.ts";
 import { ReadPeriodField } from "./ReadPeriodField.tsx";
@@ -10,7 +11,11 @@ import { ReadPeriodField } from "./ReadPeriodField.tsx";
 export function BookForm({ book, onSave, onClose }: {
   book: BookSummary | null; onSave: (input: BookInput) => Promise<void>; onClose: () => void;
 }) {
-  const [s, setS] = useState(() => initialState(book));
+  const [start] = useState(() => initialState(book));
+  const [s, setS] = useState(start);
+  const confirm = useConfirm();
+  const dirty = JSON.stringify(s) !== JSON.stringify(start);
+  const dismiss = async () => { if (!dirty || await confirm("Discard your changes?", "Discard")) onClose(); };
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -31,7 +36,7 @@ export function BookForm({ book, onSave, onClose }: {
   const errorFor = (f: string) => (error?.field === f ? error.message : undefined);
   const known = ["title", "author", "period"];
   return (
-    <Dialog title={book ? "Edit book" : "Add book"} onClose={onClose}>
+    <Dialog title={book ? "Edit book" : "Add book"} onClose={onClose} onDismiss={dismiss}>
       <form onSubmit={submit}>
         <label className="field"><span>Title (Malayalam)</span>
           <input type="text" value={s.title} autoFocus onChange={(e) => setS({ ...s, title: e.target.value })} />

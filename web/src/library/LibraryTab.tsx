@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api.ts";
 import type { Author, BookDetail, BookInput, BookSummary, Excerpt } from "../../../src/shared/types.ts";
 import { UiProvider, useConfirm, useToast } from "../ui/confirm.tsx";
+import { latestOnly } from "../ui/helpers.ts";
 import { AuthorForm } from "./AuthorForm.tsx";
 import { BookForm } from "./BookForm.tsx";
 import { BookList } from "./BookList.tsx";
@@ -48,11 +49,16 @@ function Library() {
     }
   }, []);
 
+  // Quick clicks: only the answer for the book selected last may be shown.
+  const latest = useRef(latestOnly());
   const loadDetail = useCallback(async (id: number | null) => {
+    const token = latest.current.start();
     if (id === null) return setDetail(null);
     try {
-      setDetail(await api.book(id));
+      const d = await api.book(id);
+      if (latest.current.isCurrent(token)) setDetail(d);
     } catch (err) {
+      if (!latest.current.isCurrent(token)) return;
       setDetail(null);
       if (err instanceof ApiError && err.status === 404) select(null);
       else toast((err as Error).message);
@@ -115,9 +121,10 @@ function Library() {
       `Delete "${detail.book.title}" and its ${n} excerpt${n === 1 ? "" : "s"}? This can't be undone.`, "Delete book");
     if (!ok) return;
     try {
-      await api.deleteBook(detail.book.id);
+      const { orphanedAuthor } = await api.deleteBook(detail.book.id);
       select(null);
       await loadBooks();
+      if (orphanedAuthor) await deleteAuthor(orphanedAuthor, `${orphanedAuthor.name} has no books left. Delete this author?`);
     } catch (err) { await fail(err); }
   }
 

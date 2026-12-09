@@ -62,6 +62,14 @@ async function bookById(db: Db, id: number): Promise<BookSummary> {
   return toBook(rows[0]);
 }
 
+/** The author, if they have no books left. */
+async function bookless(db: Db, authorId: number): Promise<Author | null> {
+  const { rows } = await db.query(`
+    SELECT id, name, name_alt FROM authors a
+    WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.id)`, [authorId]);
+  return rows[0] ?? null;
+}
+
 export async function listBooks(db: Db): Promise<BookSummary[]> {
   const { rows } = await db.query(`${BOOK_SELECT} ORDER BY lower(b.read_period) DESC NULLS LAST, b.title, b.id`);
   return rows.map(toBook);
@@ -125,23 +133,19 @@ export async function updateBook(
       `UPDATE books SET author_id = $1, title = $2, title_alt = $3, read_period = ${PERIOD},
               read_precision = $6, read_label = $7
        WHERE id = $8`, [...bookParams(input, authorId), id]);
-    let orphanedAuthor: Author | null = null;
-    if (oldAuthorId !== authorId) {
-      const { rows } = await c.query(`
-        SELECT id, name, name_alt FROM authors a
-        WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.id)`, [oldAuthorId]);
-      orphanedAuthor = rows[0] ?? null;
-    }
+    const orphanedAuthor = oldAuthorId === authorId ? null : await bookless(c, oldAuthorId);
     return { book: await bookById(c, id), orphanedAuthor };
   });
 }
 
-export async function deleteBook(db: pg.Pool, id: number): Promise<{ deletedExcerpts: number }> {
+export async function deleteBook(
+  db: pg.Pool, id: number,
+): Promise<{ deletedExcerpts: number; orphanedAuthor: Author | null }> {
   return inTransaction(db, async (c) => {
     const { rows } = await c.query("SELECT count(*)::int AS n FROM excerpts WHERE book_id = $1", [id]);
-    const { rowCount } = await c.query("DELETE FROM books WHERE id = $1", [id]); // excerpts cascade
-    if (!rowCount) throw new NotFound();
-    return { deletedExcerpts: rows[0].n };
+    const deleted = await c.query("DELETE FROM books WHERE id = $1 RETURNING author_id", [id]); // excerpts cascade
+    if (!deleted.rows[0]) throw new NotFound();
+    return { deletedExcerpts: rows[0].n, orphanedAuthor: await bookless(c, deleted.rows[0].author_id) };
   });
 }
 

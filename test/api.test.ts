@@ -114,7 +114,7 @@ test("a duplicate new author is a 409", async () => {
 test("DELETE /api/books/:id says how many excerpts went with it", async () => {
   const r = await call("DELETE", "/api/books/1");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { deletedExcerpts: 3 });
+  assert.equal(r.body.deletedExcerpts, 3);
 });
 
 test("PUT /api/books/:id returns the book and any orphaned author", async () => {
@@ -162,4 +162,21 @@ test("POST /api/chat", async () => {
 
 test("unknown API paths are a 404", async () => {
   assert.equal((await call("GET", "/api/nope")).status, 404);
+});
+
+test("requests from other sites are refused", async () => {
+  const post = (headers: Record<string, string>) => app.request("/api/chat", {
+    method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ message: "hi" }),
+  });
+  assert.equal((await post({ origin: "https://evil.example" })).status, 403);
+  assert.equal((await app.request("http://evil.example:3030/api/books")).status, 403);
+  assert.equal((await post({ origin: "http://127.0.0.1:5173" })).status, 200);
+  assert.equal((await app.request("http://127.0.0.1:3030/api/books")).status, 200);
+  const plain = await app.request("/api/chat", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify({ message: "hi" }) });
+  assert.equal(plain.status, 415);
+});
+
+test("DELETE /api/books/:id reports an author left with no books", async () => {
+  const r = await call("DELETE", "/api/books/1");
+  assert.deepEqual(r.body, { deletedExcerpts: 3, orphanedAuthor: { id: 1, name: "പരീക്ഷണ എഴുത്തുകാരി", name_alt: "Test Author" } });
 });

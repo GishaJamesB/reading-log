@@ -32,7 +32,7 @@ export const api = {
   createBook: (b: BookInput) => request<BookSummary>("POST", "/api/books", b),
   updateBook: (id: number, b: BookInput) =>
     request<{ book: BookSummary; orphanedAuthor: Author | null }>("PUT", `/api/books/${id}`, b),
-  deleteBook: (id: number) => request<{ deletedExcerpts: number }>("DELETE", `/api/books/${id}`),
+  deleteBook: (id: number) => request<{ deletedExcerpts: number; orphanedAuthor: Author | null }>("DELETE", `/api/books/${id}`),
   authors: () => request<AuthorWithCount[]>("GET", "/api/authors"),
   updateAuthor: (id: number, a: { name: string; name_alt: string | null }) =>
     request<Author>("PUT", `/api/authors/${id}`, a),

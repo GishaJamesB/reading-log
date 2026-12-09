@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../api.ts";
 import type { Excerpt, ExcerptInput } from "../../../src/shared/types.ts";
 import { Dialog } from "../ui/Dialog.tsx";
+import { useConfirm } from "../ui/confirm.tsx";
 
 /** Add (excerpt null) or edit an excerpt. onSave throws ApiError to show a message. */
 export function ExcerptForm({ excerpt, onSave, onClose }: {
@@ -12,6 +13,9 @@ export function ExcerptForm({ excerpt, onSave, onClose }: {
   const [note, setNote] = useState(excerpt?.note ?? "");
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
+  const dirty = text !== (excerpt?.text ?? "") || page !== (excerpt?.page?.toString() ?? "") || note !== (excerpt?.note ?? "");
+  const dismiss = async () => { if (!dirty || await confirm("Discard your changes?", "Discard")) onClose(); };
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -29,7 +33,7 @@ export function ExcerptForm({ excerpt, onSave, onClose }: {
 
   const fieldError = (f: string) => error?.field === f && <div className="field-error">{error.message}</div>;
   return (
-    <Dialog title={excerpt ? "Edit excerpt" : "Add excerpt"} onClose={onClose}>
+    <Dialog title={excerpt ? "Edit excerpt" : "Add excerpt"} onClose={onClose} onDismiss={dismiss}>
       <form onSubmit={submit}>
         <label className="field"><span>Text</span>
           <textarea rows={8} value={text} autoFocus onChange={(e) => setText(e.target.value)} />
