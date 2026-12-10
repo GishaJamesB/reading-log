@@ -5,7 +5,7 @@ import type { Author, BookSummary } from "../../../src/shared/types.ts";
 const CHILLU: Record<string, string> = {
   "ണ": "ൺ", "ന": "ൻ", "ര": "ർ", "ല": "ൽ", "ള": "ൾ", "ക": "ൿ",
 };
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s.normalize("NFC").replace(/([ണനരലളക])്‍/g, (_, c: string) => CHILLU[c])
     .toLowerCase();
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { initialState, toInput, withPeriod, type BookFormState } from "../web/src/library/book-form-state.ts";
+import { initialState, newAuthorFrom, toInput, withPeriod, type BookFormState } from "../web/src/library/book-form-state.ts";
 import type { BookSummary } from "../src/shared/types.ts";
 
 const stored = (over: Partial<BookSummary> = {}): BookSummary => ({
@@ -55,4 +55,50 @@ test("toInput builds the request from a valid form", () => {
     title: "മഴ", title_alt: null, author: { new: { name: "പുതിയ", name_alt: null } },
     period: { kind: "month", year: 2026, month: 9 }, read_label: null,
   });
+});
+
+test("an English title alone is enough, and is saved as the title", () => {
+  const s = { ...initialState(null), title_alt: " Rain Ledger ", author: { id: 1, label: "a" } };
+  const input = toInput(s) as { title: string; title_alt: string | null };
+  assert.equal(input.title, "Rain Ledger");
+  assert.equal(input.title_alt, null);
+  const none = toInput({ ...initialState(null), author: { id: 1, label: "a" } }) as { field: string; error: string };
+  assert.equal(none.field, "title");
+  assert.equal(none.error, "Enter a title");
+});
+
+test("a book saved with only an English title opens with it in the English box", () => {
+  const s = initialState(stored({ title: "Rain Ledger", title_alt: null }));
+  assert.equal(s.title, "");
+  assert.equal(s.title_alt, "Rain Ledger");
+  assert.equal((toInput(s) as { title: string }).title, "Rain Ledger");
+});
+
+test("a new author with only an English name is saved under that name", () => {
+  const s = { ...initialState(null), title: "x", author: { new: { name: "", name_alt: " Mira Testwood " } } };
+  assert.deepEqual((toInput(s) as { author: unknown }).author, { new: { name: "Mira Testwood", name_alt: null } });
+});
+
+const authors = [
+  { id: 7, name: "മീര പരീക്ഷണം", name_alt: "Mira Testwood" },
+  { id: 8, name: "Olan Placeholder", name_alt: null },
+];
+
+test("a typed author name that matches an existing author uses that author", () => {
+  const s = { ...initialState(null), title: "x", authorQuery: " MIRA TESTWOOD " };
+  assert.deepEqual((toInput(s, authors) as { author: unknown }).author, { id: 7 });
+  const s2 = { ...s, authorQuery: "olan placeholder" };
+  assert.deepEqual((toInput(s2, authors) as { author: unknown }).author, { id: 8 });
+});
+
+test("a typed author name that matches no one becomes a new author", () => {
+  const s = { ...initialState(null), title: "x", authorQuery: " Ira Newname " };
+  assert.deepEqual((toInput(s, authors) as { author: unknown }).author, { new: { name: "Ira Newname", name_alt: null } });
+  const empty = { ...initialState(null), title: "x", authorQuery: "  " };
+  assert.equal((toInput(empty, authors) as { field: string }).field, "author");
+});
+
+test("a new author's typed name goes in the box for its script", () => {
+  assert.deepEqual(newAuthorFrom("Ira Newname"), { new: { name: "", name_alt: "Ira Newname" } });
+  assert.deepEqual(newAuthorFrom("പുതിയ"), { new: { name: "പുതിയ", name_alt: "" } });
 });

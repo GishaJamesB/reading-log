@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { ApiError } from "../api.ts";
-import type { BookInput, BookSummary } from "../../../src/shared/types.ts";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, ApiError } from "../api.ts";
+import type { AuthorWithCount, BookInput, BookSummary } from "../../../src/shared/types.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { useConfirm } from "../ui/confirm.tsx";
 import { AuthorPicker } from "./AuthorPicker.tsx";
@@ -18,10 +18,12 @@ export function BookForm({ book, onSave, onClose }: {
   const dismiss = async () => { if (!dirty || await confirm("Discard your changes?", "Discard")) onClose(); };
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [authors, setAuthors] = useState<AuthorWithCount[]>([]);
+  useEffect(() => { api.authors().then(setAuthors, () => setAuthors([])); }, []);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const input = toInput(s);
+    const input = toInput(s, authors);
     if ("error" in input) return setError({ field: input.field, message: input.error });
     setSaving(true);
     setError(null);
@@ -38,14 +40,17 @@ export function BookForm({ book, onSave, onClose }: {
   return (
     <Dialog title={book ? "Edit book" : "Add book"} onClose={onClose} onDismiss={dismiss}>
       <form onSubmit={submit}>
-        <label className="field"><span>Title (Malayalam)</span>
+        <label className="field"><span>Title (Malayalam, optional)</span>
           <input type="text" value={s.title} autoFocus onChange={(e) => setS({ ...s, title: e.target.value })} />
           {errorFor("title") && <div className="field-error">{errorFor("title")}</div>}
         </label>
         <label className="field"><span>Title (English / transliterated)</span>
           <input type="text" value={s.title_alt} onChange={(e) => setS({ ...s, title_alt: e.target.value })} />
         </label>
-        <AuthorPicker value={s.author} error={errorFor("author")} onChange={(author) => setS({ ...s, author })} />
+        <AuthorPicker
+          value={s.author} authors={authors} query={s.authorQuery} error={errorFor("author")}
+          onChange={(author) => setS({ ...s, author })} onQuery={(authorQuery) => setS({ ...s, authorQuery })}
+        />
         <ReadPeriodField
           period={s.period} label={s.label} labelDefault={s.labelDefault} oneDayShort={s.oneDayShort}
           error={errorFor("period")}

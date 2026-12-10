@@ -1,17 +1,14 @@
-import { useEffect, useState } from "react";
-import { api } from "../api.ts";
 import type { AuthorWithCount } from "../../../src/shared/types.ts";
-import type { BookFormState } from "./book-form-state.ts";
+import { newAuthorFrom, type BookFormState } from "./book-form-state.ts";
 import { filterAuthors } from "./filter.ts";
 
 type Value = BookFormState["author"];
 
 /** Type to find an author in either script, or add a new one. */
-export function AuthorPicker({ value, error, onChange }: { value: Value; error?: string; onChange: (v: Value) => void }) {
-  const [authors, setAuthors] = useState<AuthorWithCount[]>([]);
-  const [query, setQuery] = useState("");
-  useEffect(() => { api.authors().then(setAuthors, () => setAuthors([])); }, []);
-
+export function AuthorPicker({ value, authors, query, error, onChange, onQuery }: {
+  value: Value; authors: AuthorWithCount[]; query: string; error?: string;
+  onChange: (v: Value) => void; onQuery: (q: string) => void;
+}) {
   const errorLine = error && <div className="field-error">{error}</div>;
 
   if (value && "id" in value) {
@@ -33,8 +30,8 @@ export function AuthorPicker({ value, error, onChange }: { value: Value; error?:
       <div className="field picker">
         <span className="field-label">Author</span>
         <div className="new-author">
-          <label className="field"><span>New author's name (Malayalam)</span>
-            <input type="text" value={value.new.name} autoFocus onChange={(e) => set({ name: e.target.value })} /></label>
+          <label className="field"><span>New author's name (Malayalam, optional)</span>
+            <input type="text" value={value.new.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="field" style={{ marginBottom: 6 }}><span>Name (English / transliterated)</span>
             <input type="text" value={value.new.name_alt} onChange={(e) => set({ name_alt: e.target.value })} /></label>
           <button type="button" className="link small" onClick={() => onChange(null)}>Choose an existing author instead</button>
@@ -48,7 +45,7 @@ export function AuthorPicker({ value, error, onChange }: { value: Value; error?:
   return (
     <div className="field picker">
       <span className="field-label">Author</span>
-      <input type="search" placeholder="Type to find an author" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input type="search" placeholder="Type to find an author" value={query} onChange={(e) => onQuery(e.target.value)} />
       <ul>
         {matches.map((a) => (
           <li key={a.id}>
@@ -58,7 +55,7 @@ export function AuthorPicker({ value, error, onChange }: { value: Value; error?:
           </li>
         ))}
         <li>
-          <button type="button" onClick={() => onChange({ new: { name: query.trim(), name_alt: "" } })}>
+          <button type="button" onClick={() => onChange(newAuthorFrom(query))}>
             + New author{query.trim() ? ` "${query.trim()}"` : ""}
           </button>
         </li>
