@@ -15,3 +15,6 @@ seed.sql
 
 # scratch files
 tmp/
+
+# plans and specs: kept locally only
+docs/superpowers/
